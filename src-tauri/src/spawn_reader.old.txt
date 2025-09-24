@@ -1,0 +1,69 @@
+fn spawn_reader(app: AppHandle, id: Uuid, mut reader: Box<dyn Read + Send>) {
+    std::thread::spawn(move || {
+        let mut buffer = [0u8; 4096];
+        #[cfg(windows)]
+        let mut pending = Vec::new();
+        loop {
+            match reader.read(&mut buffer) {
+                Ok(0) => break,
+                Ok(count) => {
+                    #[cfg(windows)]
+                    {
+                        pending.extend_from_slice(&buffer[..count]);
+                        while !pending.is_empty() {
+                            let len = gbk_valid_prefix(&pending);
+                            if len == 0 {
+                                break;
+                            }
+                            let data = {
+                                let chunk = decode_terminal_output(&pending[..len]);
+                                BASE64_STANDARD.encode(chunk.as_bytes())
+                            };
+                            pending.drain(..len);
+                            let _ = app.emit(
+                                OUTPUT_EVENT,
+                                TerminalChunk { id, data },
+                            );
+                        }
+                    }
+
+                    #[cfg(not(windows))]
+                    {
+                        let data = {
+                            let chunk = decode_terminal_output(&buffer[..count]);
+                            BASE64_STANDARD.encode(chunk.as_bytes())
+                        };
+                        let _ = app.emit(
+                            OUTPUT_EVENT,
+                            TerminalChunk { id, data },
+                        );
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+
+        #[cfg(windows)]
+        if !pending.is_empty() {
+            let data = {
+                let chunk = decode_terminal_output(&pending);
+                BASE64_STANDARD.encode(chunk.as_bytes())
+            };
+            let _ = app.emit(
+                OUTPUT_EVENT,
+                TerminalChunk { id, data },
+            );
+        }
+
+        let mut exit_code = None;
+        if let Some(manager) = app.try_state::<SessionManager>() {
+            if let Some(session) = async_runtime::block_on(manager.remove(&id)) {
+                exit_code = session.exit_code();
+            }
+        }
+
+        let _ = app.emit(
+            EXIT_EVENT,
+            SessionExitPayload { id, code: exit_code },
+        );
+    });
