@@ -17,7 +17,7 @@ export default function SessionTabs() {
   if (items.length === 0) {
     return (
       <div className="session-tabs session-tabs--empty">
-        No terminal sessions yet. Launch one from the panel on the left.
+        暂无终端会话。请从左侧面板启动一个。
       </div>
     );
   }
@@ -37,10 +37,10 @@ export default function SessionTabs() {
             </button>
             <div className="session-tabs__controls">
               <button type="button" onClick={() => togglePin(session.id)}>
-                {session.pinned ? "Unpin" : "Pin"}
+                {session.pinned ? "取消固定" : "固定"}
               </button>
               <button type="button" onClick={() => close(session.id)}>
-                Close
+                关闭
               </button>
             </div>
           </div>

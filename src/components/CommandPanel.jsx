@@ -74,7 +74,7 @@ export default function CommandPanel({ shells, onRun, loading = false, error = n
   const handleSavePreset = async () => {
     const trimmedName = form.name.trim();
     if (!trimmedName) {
-      window.alert("Please provide a name for the preset.");
+      window.alert("请为预设提供一个名称。");
       return;
     }
     const updated = await savePreset({ ...form, name: trimmedName });
@@ -98,7 +98,7 @@ export default function CommandPanel({ shells, onRun, loading = false, error = n
   const handleRunPreset = async (preset) => {
     const presetShell = shellOptions.find((item) => item.value === preset.shell);
     if (!presetShell?.available) {
-      window.alert("The preset shell is not available on this system.");
+      window.alert("该预设终端在此系统上不可用。");
       return;
     }
 
@@ -117,16 +117,16 @@ export default function CommandPanel({ shells, onRun, loading = false, error = n
   return (
     <aside className="command-panel">
       <header className="command-panel__header">
-        <h2>Command Panel</h2>
-        <p>Select a shell, configure the command, then launch a session. Save presets to reuse frequently.</p>
+        <h2>命令面板</h2>
+        <p>选择一个终端，配置命令，然后启动会话。保存预设以便频繁重用。</p>
         {loading ? (
-          <div className="command-panel__status">Detecting available shells...</div>
+          <div className="command-panel__status">正在检测可用终端...</div>
         ) : error ? (
           <div className="command-panel__status command-panel__status--error">
-            Failed to detect shells: {error}
+            检测终端失败：{error}
             {onRefresh ? (
               <button type="button" onClick={onRefresh}>
-                Retry
+                重试
               </button>
             ) : null}
           </div>
@@ -134,20 +134,20 @@ export default function CommandPanel({ shells, onRun, loading = false, error = n
       </header>
       <form className="command-panel__form" onSubmit={handleRun}>
         <label>
-          <span>Display Name</span>
+          <span>显示名称</span>
           <input
             type="text"
             value={form.name}
             onChange={handleChange("name")}
-            placeholder="e.g. Start frontend dev server"
+            placeholder="例如：启动前端开发服务器"
           />
         </label>
         <label>
-          <span>Shell</span>
+          <span>终端</span>
           <select value={form.shell} onChange={handleChange("shell")} disabled={shellOptions.length === 0}>
             {shellOptions.length === 0 ? (
               <option value="" disabled>
-                No shells detected
+                未检测到终端
               </option>
             ) : (
               shellOptions.map((item) => (
@@ -157,28 +157,28 @@ export default function CommandPanel({ shells, onRun, loading = false, error = n
                   disabled={!item.available}
                   title={item.path ?? undefined}
                 >
-                  {`${item.label}${item.available ? "" : " (missing)"}`}
+                  {`${item.label}${item.available ? "" : "（缺失）"}`}
                 </option>
               ))
             )}
           </select>
         </label>
         <label>
-          <span>Command</span>
+          <span>命令</span>
           <textarea
             value={form.command}
             onChange={handleChange("command")}
             rows={6}
-            placeholder="e.g. npm run dev"
+            placeholder="例如：npm run dev"
           />
         </label>
         <label>
-          <span>Working Directory (optional)</span>
+          <span>工作目录（可选）</span>
           <input
             type="text"
             value={form.cwd}
             onChange={handleChange("cwd")}
-            placeholder="e.g. E:\\Projects\\Demo"
+            placeholder="例如：E:\\Projects\\Demo"
           />
         </label>
         <label className="command-panel__inline">
@@ -187,17 +187,17 @@ export default function CommandPanel({ shells, onRun, loading = false, error = n
             checked={form.pinned}
             onChange={handleChange("pinned")}
           />
-          <span>Pin in split layout</span>
+          <span>在分屏布局中固定</span>
         </label>
         <div className="command-panel__actions">
           <button type="submit" disabled={runDisabled}>
-            {isRunning ? "Launching..." : "Run"}
+            {isRunning ? "启动中..." : "运行"}
           </button>
           <button type="button" onClick={handleSavePreset}>
-            Save Preset
+            保存预设
           </button>
           <button type="button" onClick={handleReset}>
-            Reset
+            重置
           </button>
           {form.id ? (
             <button
@@ -205,19 +205,19 @@ export default function CommandPanel({ shells, onRun, loading = false, error = n
               className="danger"
               onClick={() => handleDeletePreset(form)}
             >
-              Delete
+              删除
             </button>
           ) : null}
         </div>
       </form>
       <section className="command-panel__presets">
         <header>
-          <h3>Preset List</h3>
-          <span>{presets.length} saved</span>
+          <h3>预设列表</h3>
+          <span>{presets.length} 已保存</span>
         </header>
         <ul>
           {presets.length === 0 ? (
-            <li className="command-panel__empty">No presets yet. Save frequent commands for quick access.</li>
+            <li className="command-panel__empty">暂无预设。保存常用命令以便快速访问。</li>
           ) : (
             presets.map((preset) => {
               const presetShell = shellOptions.find((item) => item.value === preset.shell);
@@ -230,21 +230,21 @@ export default function CommandPanel({ shells, onRun, loading = false, error = n
                   </div>
                   <div className="command-panel__preset-actions">
                     <button type="button" onClick={() => handleSelectPreset(preset)}>
-                      Edit
+                      编辑
                     </button>
                     <button
                       type="button"
                       onClick={() => handleRunPreset(preset)}
                       disabled={presetDisabled}
                     >
-                      Run
+                      运行
                     </button>
                     <button
                       type="button"
                       onClick={() => handleDeletePreset(preset)}
                       className="danger"
                     >
-                      Delete
+                      删除
                     </button>
                   </div>
                 </li>

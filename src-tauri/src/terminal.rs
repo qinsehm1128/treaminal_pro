@@ -390,6 +390,8 @@ fn spawn_reader(app: AppHandle, id: Uuid, mut reader: Box<dyn Read + Send>) {
         let mut encoding = Encoding::Unknown;
         let mut pending: Vec<u8> = Vec::new();
         let mut buffer = [0u8; 4096];
+        let mut last_output_time = std::time::Instant::now();
+        const OUTPUT_THROTTLE_MS: u64 = 16; // 限制输出频率到约60fps
 
         loop {
             match reader.read(&mut buffer) {
@@ -397,13 +399,29 @@ fn spawn_reader(app: AppHandle, id: Uuid, mut reader: Box<dyn Read + Send>) {
                 Ok(count) => {
                     pending.extend_from_slice(&buffer[..count]);
 
+                    // 限制处理频率，避免过度消耗CPU
+                    let now = std::time::Instant::now();
+                    if now.duration_since(last_output_time).as_millis() < OUTPUT_THROTTLE_MS as u128 {
+                        std::thread::sleep(std::time::Duration::from_millis(OUTPUT_THROTTLE_MS));
+                    }
+                    last_output_time = std::time::Instant::now();
+
+                    let mut process_count = 0;
+                    const MAX_PROCESS_PER_CYCLE: usize = 10; // 限制每次循环处理的数据块数量
+
                     loop {
+                        if process_count >= MAX_PROCESS_PER_CYCLE {
+                            break; // 防止无限循环
+                        }
+                        
                         let mut advanced = false;
                         match encoding {
                             Encoding::Unknown => {
                                 match std::str::from_utf8(&pending) {
                                     Ok(text) => {
-                                        emit_terminal_output(&app, id, text);
+                                        if !text.is_empty() {
+                                            emit_terminal_output(&app, id, text);
+                                        }
                                         pending.clear();
                                         encoding = Encoding::Utf8;
                                         advanced = true;
@@ -412,7 +430,9 @@ fn spawn_reader(app: AppHandle, id: Uuid, mut reader: Box<dyn Read + Send>) {
                                         let valid = err.valid_up_to();
                                         if valid > 0 {
                                             let text = std::str::from_utf8(&pending[..valid]).unwrap();
-                                            emit_terminal_output(&app, id, text);
+                                            if !text.is_empty() {
+                                                emit_terminal_output(&app, id, text);
+                                            }
                                             pending.drain(..valid);
                                             advanced = true;
                                         }
@@ -426,7 +446,9 @@ fn spawn_reader(app: AppHandle, id: Uuid, mut reader: Box<dyn Read + Send>) {
                             Encoding::Utf8 => {
                                 match std::str::from_utf8(&pending) {
                                     Ok(text) => {
-                                        emit_terminal_output(&app, id, text);
+                                        if !text.is_empty() {
+                                            emit_terminal_output(&app, id, text);
+                                        }
                                         pending.clear();
                                         advanced = true;
                                     }
@@ -434,13 +456,17 @@ fn spawn_reader(app: AppHandle, id: Uuid, mut reader: Box<dyn Read + Send>) {
                                         let valid = err.valid_up_to();
                                         if valid > 0 {
                                             let text = std::str::from_utf8(&pending[..valid]).unwrap();
-                                            emit_terminal_output(&app, id, text);
+                                            if !text.is_empty() {
+                                                emit_terminal_output(&app, id, text);
+                                            }
                                             pending.drain(..valid);
                                             advanced = true;
                                         }
                                         if err.error_len().is_some() {
                                             let text = String::from_utf8_lossy(&pending);
-                                            emit_terminal_output(&app, id, text.as_ref());
+                                            if !text.is_empty() {
+                                                emit_terminal_output(&app, id, text.as_ref());
+                                            }
                                             pending.clear();
                                             advanced = true;
                                         }
@@ -453,7 +479,9 @@ fn spawn_reader(app: AppHandle, id: Uuid, mut reader: Box<dyn Read + Send>) {
                                     // wait for more bytes
                                 } else {
                                     let chunk = decode_gbk(&pending[..len]);
-                                    emit_terminal_output(&app, id, chunk.as_ref());
+                                    if !chunk.is_empty() {
+                                        emit_terminal_output(&app, id, chunk.as_ref());
+                                    }
                                     pending.drain(..len);
                                     advanced = true;
                                 }
@@ -463,6 +491,7 @@ fn spawn_reader(app: AppHandle, id: Uuid, mut reader: Box<dyn Read + Send>) {
                         if !advanced {
                             break;
                         }
+                        process_count += 1;
                     }
                 }
                 Err(_) => break,
@@ -473,11 +502,15 @@ fn spawn_reader(app: AppHandle, id: Uuid, mut reader: Box<dyn Read + Send>) {
             match encoding {
                 Encoding::Utf8 | Encoding::Unknown => {
                     let text = String::from_utf8_lossy(&pending);
-                    emit_terminal_output(&app, id, text.as_ref());
+                    if !text.is_empty() {
+                        emit_terminal_output(&app, id, text.as_ref());
+                    }
                 }
                 Encoding::Gbk => {
                     let chunk = decode_gbk(&pending);
-                    emit_terminal_output(&app, id, chunk.as_ref());
+                    if !chunk.is_empty() {
+                        emit_terminal_output(&app, id, chunk.as_ref());
+                    }
                 }
             }
         }

@@ -19,56 +19,115 @@ export default function TerminalPane({ session, isActive, layoutRole = "primary"
       return () => {};
     }
 
-    const terminal = new Terminal({
-      allowProposedApi: true,
-      convertEol: true,
-      cursorBlink: true,
-      cursorStyle: "block",
-      disableStdin: false,
-      fontFamily: "Fira Code, Consolas, monospace",
-      fontSize: 14,
-      theme: {
-        background: "#111417",
-        foreground: "#f5f5f5",
-        cursor: "#f5f5f5",
-      },
-    });
+    let isDestroyed = false;
+    let terminal = null;
+    let fitAddon = null;
+    let observer = null;
+    let syncSize = null; // 声明 syncSize 变量
+    const disposables = [];
 
-    const fitAddon = new FitAddon();
-    terminal.loadAddon(fitAddon);
-    terminal.open(containerRef.current);
-    fitAddon.fit();
-    attachTerminal(session.id, terminal, fitAddon);
-    terminal.focus();
-
-    const disposables = [
-      terminal.onData((data) => {
-        write(session.id, data);
-      }),
-      terminal.onResize(({ rows, cols }) => {
-        resizeBackend(session.id, rows, cols);
-      }),
-    ];
-
-    const syncSize = () => {
-      fitAddon.fit();
-      scheduleResize(session.id, () => {
-        resizeBackend(session.id, terminal.rows, terminal.cols);
+    try {
+      terminal = new Terminal({
+        allowProposedApi: true,
+        convertEol: true,
+        cursorBlink: true,
+        cursorStyle: "block",
+        disableStdin: false,
+        fontFamily: "Fira Code, Consolas, monospace",
+        fontSize: 14,
+        theme: {
+          background: "#111417",
+          foreground: "#f5f5f5",
+          cursor: "#f5f5f5",
+        },
       });
-    };
 
-    const observer = new ResizeObserver(syncSize);
-    observer.observe(containerRef.current);
-    window.addEventListener("resize", syncSize);
+      fitAddon = new FitAddon();
+      terminal.loadAddon(fitAddon);
+      terminal.open(containerRef.current);
+      
+      // 延迟执行 fit 操作，确保 DOM 完全渲染
+      setTimeout(() => {
+        if (!isDestroyed && fitAddon && terminal) {
+          try {
+            fitAddon.fit();
+            attachTerminal(session.id, terminal, fitAddon);
+            terminal.focus();
+          } catch (error) {
+            console.warn("Terminal fit error:", error);
+          }
+        }
+      }, 0);
 
-    syncSize();
+      disposables.push(
+        terminal.onData((data) => {
+          if (!isDestroyed) {
+            write(session.id, data);
+          }
+        }),
+        terminal.onResize(({ rows, cols }) => {
+          if (!isDestroyed) {
+            resizeBackend(session.id, rows, cols);
+          }
+        })
+      );
+
+      // 定义 syncSize 函数
+      syncSize = () => {
+        if (isDestroyed || !fitAddon || !terminal) return;
+        
+        try {
+          fitAddon.fit();
+          scheduleResize(session.id, () => {
+            if (!isDestroyed && terminal) {
+              resizeBackend(session.id, terminal.rows, terminal.cols);
+            }
+          });
+        } catch (error) {
+          console.warn("Terminal resize error:", error);
+        }
+      };
+
+      observer = new ResizeObserver(syncSize);
+      observer.observe(containerRef.current);
+      window.addEventListener("resize", syncSize);
+
+      // 延迟执行初始 syncSize
+      setTimeout(() => {
+        if (syncSize && !isDestroyed) {
+          syncSize();
+        }
+      }, 100);
+
+    } catch (error) {
+      console.error("Terminal initialization error:", error);
+    }
 
     return () => {
-      window.removeEventListener("resize", syncSize);
-      observer.disconnect();
-      disposables.forEach((entry) => entry.dispose());
-      detachTerminal(session.id);
-      terminal.dispose();
+      isDestroyed = true;
+      
+      try {
+        // 安全地移除事件监听器
+        if (syncSize) {
+          window.removeEventListener("resize", syncSize);
+        }
+        if (observer) {
+          observer.disconnect();
+        }
+        disposables.forEach((entry) => {
+          try {
+            entry.dispose();
+          } catch (error) {
+            console.warn("Dispose error:", error);
+          }
+        });
+        if (terminal) {
+          detachTerminal(session.id);
+          terminal.dispose();
+        }
+      } catch (error) {
+        console.warn("Terminal cleanup error:", error);
+      }
     };
   }, [attachTerminal, detachTerminal, resizeBackend, scheduleResize, session.id, write]);
 
@@ -96,10 +155,10 @@ export default function TerminalPane({ session, isActive, layoutRole = "primary"
         </div>
         <div className="terminal-pane__actions">
           <button type="button" onClick={() => togglePin(session.id)}>
-            {session.pinned ? "Unpin" : "Pin"}
+            {session.pinned ? "取消固定" : "固定"}
           </button>
           <button type="button" onClick={() => close(session.id)}>
-            Close
+            关闭
           </button>
         </div>
       </header>
