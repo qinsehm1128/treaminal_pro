@@ -1,97 +1,205 @@
-﻿# Treaminal Pro
+# Treaminal Pro
 
-## 项目目标
-- 面向 Windows 11 桌面环境，提供多终端工作台体验。
-- 前端支持自定义命令模板，针对 cmd、PowerShell、Git Bash 三种终端类型一键运行。
-- 窗口内支持标签切换与可视化分屏布局，可同时查看多个终端输出。
-- 保留终端会话管理、命令历史与预设配置的持久化能力。
+一个现代化的跨平台终端模拟器，基于 Tauri 构建，提供原生桌面应用体验。
 
-## 可行性分析
-- **Windows 11 + ConPTY**：Windows 11 原生提供 ConPTY API，借助 `portable-pty` 等 Rust crate 可稳定创建伪终端并与系统 Shell 交互。
-- **Tauri 2 架构**：允许以 Rust 作为后端执行系统级命令，React 前端通过 IPC 通道收发终端数据，满足实时性需求。
-- **多终端并发**：Rust 层维护会话表，输出通过事件广播推送到前端，避免阻塞主线程；xterm.js 足以处理高频输出。
-- **Shell 切换**：通过配置可执行路径与启动参数即可在同一框架内选择不同 Shell，实现统一的管道处理。
-- **UI 表现**：前端借助 Zustand/Redux 管理状态，结合 CSS Grid/Flex 实现标签与分屏，组件结构清晰。
+## ✨ 功能特性
 
-## 系统架构概览
-1. **Rust 后端 (src-tauri)**
-   - `SessionManager`：基于 `HashMap<Uuid, SessionHandle>` 管理所有终端会话。
-   - `SessionHandle`：封装 `portable-pty` Master、子进程句柄和尺寸信息。
-   - 命令接口：`list_shells`、`create_session`、`write_session`、`resize_session`、`close_session`、`load_presets`、`save_presets`。
-   - 事件通道：通过 `app.emit_all("terminal://session-output", payload)` 将实时输出广播给前端。
-2. **前端 (React + Vite)**
-   - 状态层：Zustand store 记录会话、布局、命令预设。
-   - UI 组件：`CommandDrawer`、`WorkspaceTabs`、`TerminalGrid`、`TerminalView`。
-   - 渲染层：`@xterm/xterm` 负责 VT 序列解析与终端展示，`fit` 插件配合窗口 resize。
-3. **配置存储**
-   - `tauri-plugin-store` 将命令预设、Shell 路径、布局信息写入应用数据目录。
+- 🖥️ **跨平台支持** - Windows、macOS、Linux 原生应用
+- 🐚 **多 Shell 支持** - Command Prompt、PowerShell、Git Bash
+- 📑 **多标签页** - 支持多个终端会话并行工作
+- 🪟 **窗口管理** - 最小化到系统托盘，节省桌面空间
+- ⚡ **高性能** - 基于 Rust 和 Tauri 的原生性能
+- 🎨 **现代化 UI** - 基于 React 的美观界面
+- 🔧 **编码自适应** - 自动检测和处理 UTF-8/GBK 编码
+- 📱 **响应式设计** - 适配不同屏幕尺寸
 
-数据流：
-- 用户在 `CommandDrawer` 选择或编写命令 → `invoke("create_session")` → Rust 创建会话并返回 ID → 后端开启读取线程并通过事件推送输出 → 前端监听事件写入 `Terminal` → 键盘数据经 `invoke("write_session")` 传回。
+## 🛠️ 技术栈
 
-## 前端设计要点
-- **布局**：
-  - 顶部标签栏可增删标签，标签下绑定一个或多个分屏面板。
-  - 分屏面板支持插入新的终端视图或拆分现有视图。
-- **命令配置**：
-  - 预设表单字段：名称、Shell 类型、命令文本、工作目录、启动参数（可选）。
-  - 支持保存、覆盖、删除预设；首次加载时从 Store 读取。
-- **状态同步**：
-  - `useSessions` 负责管理终端生命周期，包含 `createSession`、`attachTerminal`、`detachTerminal`、`write`、`close`。
-  - `useLayouts` 管理标签与分屏树结构，提供序列化能力用于持久化。
-- **事件监听**：
-  - `listen("terminal://session-output")` 处理输出，Base64 解码后写入对应终端。
-  - window resize 或面板拖拽后触发 `invoke("resize_session")`。
+### 前端
+- **React 19** - 现代化用户界面框架
+- **Vite** - 快速构建工具
+- **XTerm.js** - 终端模拟器组件
+- **Zustand** - 轻量级状态管理
+- **CSS3** - 现代化样式设计
 
-## 后端设计要点
-- **会话创建**：
-  - 选择 Shell 可执行路径：
-    - cmd：`%SystemRoot%\System32\cmd.exe`
-    - PowerShell：`%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe`
-    - Git Bash：默认 `C:\Program Files\Git\bin\bash.exe`，若不存在提示前端配置。
-  - 使用 `portable-pty` 的 `openpty` 创建 master/slave，绑定子进程，并在独立线程读取输出。
-- **输入输出**：
-  - 输入：`write_session` 将 UTF-8 数据写入 master。
-  - 输出：读取缓冲区转 Base64 后发送事件，避免 UTF-8 边界问题。
-- **窗口大小**：
-  - 记录最后一次 `rows/cols`，调用 `pair.master.resize`。
-- **资源清理**：
-  - `close_session` 终止子进程并移除会话。
-  - 后端监听子进程退出事件，自动通知前端关闭终端视图。
+### 后端
+- **Rust** - 高性能系统编程语言
+- **Tauri** - 跨平台桌面应用框架
+- **Tokio** - 异步运行时
+- **Portable PTY** - 跨平台伪终端支持
 
-## 配置与持久化
-- 命令预设文件：`command-presets.json`，字段包含 `id`、`name`、`shell`、`command`、`cwd`、`args`。
-- 布局文件：`layouts.json`，使用树结构记录标签、分屏、终端会话 ID。
-- Shell 路径配置：`shell-paths.json`，保存用户自定义的 Git Bash 安装路径。
-- 所有文件通过 `tauri-plugin-store` 写入应用数据目录，自动创建。
+### 开发工具
+- **TypeScript** - 类型安全的 JavaScript
+- **ESLint** - 代码质量检查
+- **Prettier** - 代码格式化
 
-## Shell 支持细节
-- cmd：`/K` 参数保持交互式会话，工作目录通过 `cmd.exe /K "cd /d <cwd> && <command>"`。
-- PowerShell：使用 `-NoExit`、`-Command`，并设置 `chcp 65001` 保证 UTF-8。
-- Git Bash：`--login -i` 保持交互式，前端可选是否执行命令后保持会话。
-- 所有 Shell 都通过同一 IPC 通路返回输出，前端无须区分渲染逻辑。
+## 🚀 安装指南
 
-## 安全与权限
-- 默认仅执行用户配置的命令，不提供管理员提权。
-- 读取/写入仅发生在应用目录，避免修改系统文件。
-- 可以在后续加入命令白名单或敏感提示。
+### 系统要求
 
-## 开发计划（建议）
-1. **初始化依赖**：安装 `portable-pty`、`uuid`、`tokio`、`tauri-plugin-store`、`@xterm/xterm`、`zustand` 等。
-2. **后端实现**：完善 `terminal` 模块及命令接口，完成基本会话创建与输出事件。
-3. **前端状态层**：搭建 Zustand store，编写命令预设与会话管理逻辑。
-4. **UI 组件**：实现命令抽屉、标签栏、分屏终端组件，并接入 xterm。
-5. **持久化**：打通预设与布局的读取与保存。
-6. **测试与优化**：覆盖不同 Shell、调整窗口、并发会话，收集日志并优化性能。
+- **Windows**: Windows 10 及以上
 
-## 测试要点
-- 各 Shell 的启动与命令执行是否成功，输出编码是否正确。
-- 布局保存/恢复后终端是否正确复原。
-- 多会话并发输出是否有串线或延迟。
-- 终端关闭、进程崩溃等异常场景是否能正确回收资源。
+### 从源码构建
 
-## 后续可扩展方向
-- SSH/WSL 会话支持。
-- 终端主题与快捷键自定义。
-- 命令运行结果的通知或多步骤脚本编排。
-- 导入导出命令预设，支持团队共享。
+1. **克隆项目**
+   ```bash
+   git clone https://github.com/your-username/treaminal_pro.git
+   cd treaminal_pro
+   ```
+
+2. **安装前端依赖**
+   ```bash
+   npm install
+   # 或
+   yarn install
+   ```
+
+3. **安装 Rust 工具链**
+   ```bash
+   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+   source ~/.cargo/env
+   ```
+
+4. **安装 Tauri CLI**
+   ```bash
+   cargo install tauri-cli
+   ```
+
+5. **运行开发服务器**
+   ```bash
+   npm run tauri dev
+   # 或
+   yarn tauri dev
+   ```
+
+### 构建生产版本
+
+1. **构建前端**
+   ```bash
+   npm run build
+   ```
+
+2. **构建 Tauri 应用**
+   ```bash
+   npm run tauri build
+   ```
+
+3. **安装程序位置**
+   - **Windows**: `src-tauri/target/release/bundle/msi/`
+
+## 📖 使用说明
+
+### 基本操作
+
+1. **创建新终端会话**
+   - 点击顶部命令面板
+   - 选择要使用的 Shell (Command Prompt、PowerShell、Git Bash)
+   - 可选：设置工作目录和初始命令
+   - 点击"运行"按钮
+
+2. **管理终端会话**
+   - 使用标签页切换不同的终端会话
+   - 点击标签页上的 ✕ 关闭会话
+   - 拖拽标签页重新排序
+
+3. **窗口控制**
+   - 点击系统托盘图标显示/隐藏窗口
+   - 双击托盘图标切换窗口状态
+   - 右键托盘图标显示菜单选项
+
+
+
+## 🔧 开发指南
+
+### 项目结构
+
+```
+treaminal_pro/
+├── src/                    # React 前端代码
+│   ├── components/         # React 组件
+│   ├── state/             # Zustand 状态管理
+│   ├── App.jsx            # 主应用组件
+│   └── main.jsx           # 应用入口
+├── src-tauri/             # Tauri 后端代码
+│   ├── src/               # Rust 源码
+│   │   ├── lib.rs         # Tauri 应用配置
+│   │   └── terminal.rs    # 终端功能实现
+│   └── Cargo.toml         # Rust 依赖配置
+├── public/                # 静态资源
+├── package.json           # Node.js 依赖和脚本
+└── vite.config.js         # Vite 配置
+```
+
+### 添加新功能
+
+1. **前端功能**
+   - 在 `src/components/` 中添加新组件
+   - 在 `src/state/` 中添加状态管理逻辑
+   - 更新 `App.jsx` 集成新功能
+
+2. **后端功能**
+   - 在 `src-tauri/src/` 中添加新的 Rust 模块
+   - 在 `lib.rs` 中注册新的 Tauri 命令
+   - 更新 `Cargo.toml` 添加必要依赖
+
+3. **构建和测试**
+   ```bash
+   npm run tauri dev    # 开发模式
+   npm run tauri build  # 生产构建
+   ```
+
+### 代码规范
+
+- **JavaScript/TypeScript**: 遵循 ESLint 配置
+- **Rust**: 遵循 `rustfmt` 格式化
+- **CSS**: 使用 CSS 变量和响应式设计
+- **Git**: 使用 conventional commits
+
+## 🤝 贡献指南
+
+我们欢迎所有形式的贡献！
+
+1. Fork 本项目
+2. 创建功能分支 (`git checkout -b feature/AmazingFeature`)
+3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
+4. 推送到分支 (`git push origin feature/AmazingFeature`)
+5. 创建 Pull Request
+
+### 开发环境设置
+
+```bash
+# 安装开发依赖
+npm install
+
+# 运行测试
+npm test
+
+# 代码格式化
+npm run format
+
+# 代码检查
+npm run lint
+```
+
+## 📄 许可证
+
+本项目采用 MIT 许可证 - 查看 [LICENSE](LICENSE) 文件了解详情。
+
+## 🙏 致谢
+
+- [Tauri](https://tauri.app/) - 优秀的跨平台应用框架
+- [XTerm.js](https://xtermjs.org/) - 强大的终端模拟器
+- [React](https://reactjs.org/) - 现代化的前端框架
+- [Rust](https://www.rust-lang.org/) - 高性能的系统编程语言
+
+## 📞 联系我们
+
+- **项目主页**: https://github.com/your-username/treaminal_pro
+- **问题反馈**: https://github.com/your-username/treaminal_pro/issues
+- **功能建议**: https://github.com/your-username/treaminal_pro/discussions
+
+---
+
+<div align="center">
+  <p>用 ❤️ 构建，期待您的使用和反馈！</p>
+</div>
