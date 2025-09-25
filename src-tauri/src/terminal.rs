@@ -227,10 +227,7 @@ pub async fn create_session(
     let spec = resolve_shell(&args.shell).map_err(|e| e.to_string())?;
 
     if !spec.path.exists() {
-        return Err(format!(
-            "??? {} ???????????????",
-            spec.label
-        ));
+        return Err(format!("??? {} ???????????????", spec.label));
     }
 
     let size = PtySize {
@@ -357,14 +354,9 @@ pub async fn resize_session(
 }
 
 #[tauri::command]
-pub async fn close_session(
-    state: State<'_, SessionManager>,
-    id: Uuid,
-) -> Result<(), String> {
+pub async fn close_session(state: State<'_, SessionManager>, id: Uuid) -> Result<(), String> {
     if let Some(session) = state.remove(&id).await {
-        session
-            .kill()
-            .map_err(|err| format!("??????: {err}"))?;
+        session.kill().map_err(|err| format!("??????: {err}"))?;
     }
 
     Ok(())
@@ -372,10 +364,7 @@ pub async fn close_session(
 
 fn emit_terminal_output(app: &AppHandle, id: Uuid, text: &str) {
     let data = BASE64_STANDARD.encode(text.as_bytes());
-    let _ = app.emit(
-        OUTPUT_EVENT,
-        TerminalChunk { id, data },
-    );
+    let _ = app.emit(OUTPUT_EVENT, TerminalChunk { id, data });
 }
 
 #[cfg(windows)]
@@ -401,7 +390,8 @@ fn spawn_reader(app: AppHandle, id: Uuid, mut reader: Box<dyn Read + Send>) {
 
                     // 限制处理频率，避免过度消耗CPU
                     let now = std::time::Instant::now();
-                    if now.duration_since(last_output_time).as_millis() < OUTPUT_THROTTLE_MS as u128 {
+                    if now.duration_since(last_output_time).as_millis() < OUTPUT_THROTTLE_MS as u128
+                    {
                         std::thread::sleep(std::time::Duration::from_millis(OUTPUT_THROTTLE_MS));
                     }
                     last_output_time = std::time::Instant::now();
@@ -413,66 +403,62 @@ fn spawn_reader(app: AppHandle, id: Uuid, mut reader: Box<dyn Read + Send>) {
                         if process_count >= MAX_PROCESS_PER_CYCLE {
                             break; // 防止无限循环
                         }
-                        
+
                         let mut advanced = false;
                         match encoding {
-                            Encoding::Unknown => {
-                                match std::str::from_utf8(&pending) {
-                                    Ok(text) => {
+                            Encoding::Unknown => match std::str::from_utf8(&pending) {
+                                Ok(text) => {
+                                    if !text.is_empty() {
+                                        emit_terminal_output(&app, id, text);
+                                    }
+                                    pending.clear();
+                                    encoding = Encoding::Utf8;
+                                    advanced = true;
+                                }
+                                Err(err) => {
+                                    let valid = err.valid_up_to();
+                                    if valid > 0 {
+                                        let text = std::str::from_utf8(&pending[..valid]).unwrap();
                                         if !text.is_empty() {
                                             emit_terminal_output(&app, id, text);
                                         }
-                                        pending.clear();
-                                        encoding = Encoding::Utf8;
+                                        pending.drain(..valid);
                                         advanced = true;
                                     }
-                                    Err(err) => {
-                                        let valid = err.valid_up_to();
-                                        if valid > 0 {
-                                            let text = std::str::from_utf8(&pending[..valid]).unwrap();
-                                            if !text.is_empty() {
-                                                emit_terminal_output(&app, id, text);
-                                            }
-                                            pending.drain(..valid);
-                                            advanced = true;
-                                        }
-                                        if err.error_len().is_some() {
-                                            encoding = Encoding::Gbk;
-                                            advanced = true;
-                                        }
+                                    if err.error_len().is_some() {
+                                        encoding = Encoding::Gbk;
+                                        advanced = true;
                                     }
                                 }
-                            }
-                            Encoding::Utf8 => {
-                                match std::str::from_utf8(&pending) {
-                                    Ok(text) => {
+                            },
+                            Encoding::Utf8 => match std::str::from_utf8(&pending) {
+                                Ok(text) => {
+                                    if !text.is_empty() {
+                                        emit_terminal_output(&app, id, text);
+                                    }
+                                    pending.clear();
+                                    advanced = true;
+                                }
+                                Err(err) => {
+                                    let valid = err.valid_up_to();
+                                    if valid > 0 {
+                                        let text = std::str::from_utf8(&pending[..valid]).unwrap();
                                         if !text.is_empty() {
                                             emit_terminal_output(&app, id, text);
                                         }
+                                        pending.drain(..valid);
+                                        advanced = true;
+                                    }
+                                    if err.error_len().is_some() {
+                                        let text = String::from_utf8_lossy(&pending);
+                                        if !text.is_empty() {
+                                            emit_terminal_output(&app, id, text.as_ref());
+                                        }
                                         pending.clear();
                                         advanced = true;
                                     }
-                                    Err(err) => {
-                                        let valid = err.valid_up_to();
-                                        if valid > 0 {
-                                            let text = std::str::from_utf8(&pending[..valid]).unwrap();
-                                            if !text.is_empty() {
-                                                emit_terminal_output(&app, id, text);
-                                            }
-                                            pending.drain(..valid);
-                                            advanced = true;
-                                        }
-                                        if err.error_len().is_some() {
-                                            let text = String::from_utf8_lossy(&pending);
-                                            if !text.is_empty() {
-                                                emit_terminal_output(&app, id, text.as_ref());
-                                            }
-                                            pending.clear();
-                                            advanced = true;
-                                        }
-                                    }
                                 }
-                            }
+                            },
                             Encoding::Gbk => {
                                 let len = gbk_valid_prefix(&pending);
                                 if len == 0 {
@@ -524,7 +510,10 @@ fn spawn_reader(app: AppHandle, id: Uuid, mut reader: Box<dyn Read + Send>) {
 
         let _ = app.emit(
             EXIT_EVENT,
-            SessionExitPayload { id, code: exit_code },
+            SessionExitPayload {
+                id,
+                code: exit_code,
+            },
         );
     });
 }
@@ -553,7 +542,10 @@ fn spawn_reader(app: AppHandle, id: Uuid, mut reader: Box<dyn Read + Send>) {
 
         let _ = app.emit(
             EXIT_EVENT,
-            SessionExitPayload { id, code: exit_code },
+            SessionExitPayload {
+                id,
+                code: exit_code,
+            },
         );
     });
 }
@@ -561,7 +553,12 @@ fn spawn_reader(app: AppHandle, id: Uuid, mut reader: Box<dyn Read + Send>) {
 fn describe_shell(kind: ShellKind) -> ShellInfo {
     match resolve_shell(&kind) {
         Ok(spec) => {
-            let ShellSpec { kind: spec_kind, label, path, .. } = spec;
+            let ShellSpec {
+                kind: spec_kind,
+                label,
+                path,
+                ..
+            } = spec;
             let available = path.exists();
             let path_str = path.to_string_lossy().into_owned();
             ShellInfo {
@@ -598,9 +595,8 @@ fn resolve_shell(kind: &ShellKind) -> Result<ShellSpec> {
             args: vec!["-NoLogo".to_string(), "-NoExit".to_string()],
         }),
         ShellKind::GitBash => {
-            let path = detect_git_bash().ok_or_else(|| {
-                anyhow!("??? Git Bash ??????? Git for Windows ??????????")
-            })?;
+            let path = detect_git_bash()
+                .ok_or_else(|| anyhow!("??? Git Bash ??????? Git for Windows ??????????"))?;
             Ok(ShellSpec {
                 kind: ShellKind::GitBash,
                 label: ShellKind::GitBash.label(),
@@ -641,26 +637,3 @@ fn detect_git_bash() -> Option<PathBuf> {
 
     None
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
