@@ -37,10 +37,10 @@ pub fn run() {
 
 fn setup_system_tray(app: &AppHandle) -> tauri::Result<()> {
     let menu = MenuBuilder::new(app)
-        .text("show", "Show Window")
-        .text("hide", "Hide Window")
+        .text("show", "显示窗口")
+        .text("hide", "隐藏窗口")
         .separator()
-        .text("quit", "Quit")
+        .text("quit", "退出")
         .build()?;
 
     let mut tray_builder = TrayIconBuilder::new().menu(&menu);
