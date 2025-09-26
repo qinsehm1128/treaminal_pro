@@ -55,17 +55,12 @@
    ```
 
 3. **安装 Rust 工具链**
-   ```bash
-   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-   source ~/.cargo/env
-   ```
 
-4. **安装 Tauri CLI**
-   ```bash
-   cargo install tauri-cli
-   ```
+   这部分建议看tauri官网
+   **https://v2.tauri.app/zh-cn/start/prerequisites/**
 
-5. **运行开发服务器**
+
+4. **运行开发服务器**
    ```bash
    npm run tauri dev
    # 或
