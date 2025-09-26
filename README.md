@@ -192,11 +192,6 @@ npm run lint
 - [React](https://reactjs.org/) - 现代化的前端框架
 - [Rust](https://www.rust-lang.org/) - 高性能的系统编程语言
 
-## 📞 联系我们
-
-- **项目主页**: https://github.com/your-username/treaminal_pro
-- **问题反馈**: https://github.com/your-username/treaminal_pro/issues
-- **功能建议**: https://github.com/your-username/treaminal_pro/discussions
 
 ---
 
