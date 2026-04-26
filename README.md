@@ -55,17 +55,12 @@
    ```
 
 3. **安装 Rust 工具链**
-   ```bash
-   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-   source ~/.cargo/env
-   ```
 
-4. **安装 Tauri CLI**
-   ```bash
-   cargo install tauri-cli
-   ```
+   这部分建议看tauri官网
+   **https://v2.tauri.app/zh-cn/start/prerequisites/**
 
-5. **运行开发服务器**
+
+4. **运行开发服务器**
    ```bash
    npm run tauri dev
    # 或
@@ -192,11 +187,6 @@ npm run lint
 - [React](https://reactjs.org/) - 现代化的前端框架
 - [Rust](https://www.rust-lang.org/) - 高性能的系统编程语言
 
-## 📞 联系我们
-
-- **项目主页**: https://github.com/your-username/treaminal_pro
-- **问题反馈**: https://github.com/your-username/treaminal_pro/issues
-- **功能建议**: https://github.com/your-username/treaminal_pro/discussions
 
 ---
 
